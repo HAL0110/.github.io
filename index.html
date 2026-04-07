@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>마고랜드 룰렛</title>
+  <style>
+    :root {
+      --bg-top: #2b0807;
+      --bg-bottom: #070201;
+      --felt: #0e4b37;
+      --felt-dark: #06251b;
+      --gold: #f6d078;
+      --gold-deep: #9b6823;
+      --ivory: #f7f0dd;
+      --danger: #9f171e;
+      --ink: #140d09;
+      --shadow: rgba(0, 0, 0, 0.34);
+      --panel: rgba(19, 10, 8, 0.72);
+      --panel-border: rgba(246, 208, 120, 0.22);
+      --wheel-size: min(74vw, 560px);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      color: var(--ivory);
+      background:
+        radial-gradient(circle at top, rgba(188, 35, 28, 0.24), transparent 34%),
+        radial-gradient(circle at bottom, rgba(255, 214, 120, 0.12), transparent 24%),
+        linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow-x: hidden;
+    }
+
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    body::before {
+      background:
+        radial-gradient(circle at 20% 10%, rgba(255, 231, 168, 0.09), transparent 18%),
+        radial-gradient(circle at 80% 20%, rgba(255, 231, 168, 0.08), transparent 20%),
+        radial-gradient(circle at 50% 80%, rgba(255, 231, 168, 0.06), transparent 22%);
+      filter: blur(10px);
+    }
+
+    body::after {
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 22px 22px;
+      opacity: 0.18;
+      mix-blend-mode: soft-light;
+    }
+
+    .table {
+      width: min(1120px, 100%);
+      display: grid;
+      grid-template-columns: minmax(320px, 620px) minmax(280px, 360px);
+      gap: 28px;
+      align-items: center;
+    }
+
+    .hero,
+    .controls {
+      position: relative;
+      border: 1px solid var(--panel-border);
+      border-radius: 32px;
+      background: var(--panel);
+      box-shadow:
+        0 18px 50px var(--shadow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        inset 0 -20px 40px rgba(0, 0, 0, 0.24);
+      backdrop-filter: blur(10px);
+    }
+
+    .hero {
+      padding: 30px 28px 36px;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      border-radius: 24px;
+      border: 1px solid rgba(246, 208, 120, 0.1);
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      font-size: 0.72rem;
+      color: rgba(247, 240, 221, 0.72);
+      margin: 0 0 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2.1rem, 4vw, 3.9rem);
+      line-height: 0.95;
+      color: var(--gold);
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+
+    .sub {
+      display: none;
+    }
+
+    .wheel-stage {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: calc(var(--wheel-size) + 20px);
+      margin-top: 10px;
+    }
+
+    .pointer {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 42px;
+      height: 78px;
+      transform: translateX(-50%);
+      z-index: 5;
+      filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.4));
+    }
+
+    .pointer::before,
+    .pointer::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .pointer::before {
+      top: 0;
+      border-left: 21px solid transparent;
+      border-right: 21px solid transparent;
+      border-top: 54px solid var(--gold);
+    }
+
+    .pointer::after {
+      top: 12px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #fff6ce;
+      box-shadow: 0 0 18px rgba(255, 238, 172, 0.8);
+    }
+
+    .wheel-shell {
+      position: relative;
+      width: var(--wheel-size);
+      height: var(--wheel-size);
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 30% 25%, rgba(255, 244, 197, 0.2), transparent 20%),
+        linear-gradient(145deg, #5f4218, #e8c36a 20%, #7f5315 45%, #f7dd99 60%, #694312 85%);
+      box-shadow:
+        inset 0 0 0 5px rgba(255, 241, 202, 0.2),
+        inset 0 18px 26px rgba(255, 248, 225, 0.14),
+        inset 0 -20px 30px rgba(49, 20, 5, 0.5),
+        0 24px 50px rgba(0, 0, 0, 0.45);
+      padding: 22px;
+    }
+
+    .wheel-shell::before {
+      content: "";
+      position: absolute;
+      inset: 18px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 242, 202, 0.15);
+    }
+
+    .wheel {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      transition: transform 7.5s cubic-bezier(0.08, 0.92, 0.18, 1);
+      box-shadow:
+        inset 0 0 0 10px #45280d,
+        inset 0 0 0 16px rgba(246, 208, 120, 0.68),
+        inset 0 0 40px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+      background: var(--wheel-gradient);
+    }
+
+    .wheel::before {
+      content: "";
+      position: absolute;
+      inset: 17%;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.18), transparent 20%),
+        linear-gradient(180deg, #1c7a5d, var(--felt-dark));
+      box-shadow:
+        inset 0 0 0 12px rgba(85, 46, 10, 0.95),
+        inset 0 0 0 15px rgba(246, 208, 120, 0.55);
+      z-index: 1;
+    }
+
+    .wheel::after {
+      content: "";
+      position: absolute;
+      inset: 22%;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle, rgba(255, 245, 205, 0.28), transparent 48%),
+        linear-gradient(180deg, #104e3b, #08241b);
+      box-shadow: 0 0 0 1px rgba(255, 237, 188, 0.14);
+      z-index: 2;
+    }
+
+    .hub {
+      position: absolute;
+      width: 21%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 30% 30%, #fff6cf, #f3c86d 28%, #7d5115 72%, #3c2206 100%);
+      box-shadow:
+        0 0 0 10px rgba(65, 37, 8, 0.7),
+        0 18px 22px rgba(0, 0, 0, 0.35);
+      z-index: 3;
+    }
+
+    .status-band {
+      margin-top: 28px;
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      padding: 11px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(246, 208, 120, 0.22);
+      background: rgba(6, 27, 19, 0.62);
+      color: rgba(247, 240, 221, 0.92);
+      font-size: 0.9rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .controls {
+      padding: 28px;
+      align-self: stretch;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 22px;
+    }
+
+    .controls h2 {
+      margin: 0;
+      font-size: 1.55rem;
+      color: var(--gold);
+      letter-spacing: 0.03em;
+    }
+
+    .panel-copy {
+      display: none;
+    }
+
+    .field {
+      display: grid;
+      gap: 10px;
+    }
+
+    .field label {
+      font-size: 0.86rem;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: rgba(247, 240, 221, 0.78);
+    }
+
+    .field input {
+      width: 100%;
+      padding: 16px 18px;
+      border-radius: 16px;
+      border: 1px solid rgba(246, 208, 120, 0.26);
+      background: rgba(0, 0, 0, 0.24);
+      color: var(--ivory);
+      font-size: 1.1rem;
+      font-family: inherit;
+      outline: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .field input:focus {
+      border-color: rgba(246, 208, 120, 0.64);
+      box-shadow: 0 0 0 4px rgba(246, 208, 120, 0.12);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 18px;
+      padding: 18px 22px;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      font-family: inherit;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+
+    button:disabled {
+      cursor: wait;
+      opacity: 0.72;
+    }
+
+    .spin-btn {
+      color: #2c1300;
+      background:
+        linear-gradient(180deg, #fff2b2, #f2c258 46%, #b96f1d 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.65),
+        0 16px 26px rgba(0, 0, 0, 0.3);
+    }
+
+    .reset-btn {
+      color: var(--ivory);
+      background: linear-gradient(180deg, rgba(182, 32, 23, 0.88), rgba(93, 8, 7, 0.96));
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.15),
+        0 16px 26px rgba(0, 0, 0, 0.28);
+    }
+
+    .hint {
+      margin: 0;
+      min-height: 2.8em;
+      color: rgba(247, 240, 221, 0.84);
+      line-height: 1.5;
+    }
+
+    .shortcut {
+      margin: -8px 0 0;
+      color: rgba(247, 240, 221, 0.56);
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .result-modal {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(7, 3, 2, 0.68);
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.24s ease, visibility 0.24s ease;
+      z-index: 20;
+    }
+
+    .result-modal.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .result-card {
+      width: min(420px, 100%);
+      padding: 28px 24px 26px;
+      border-radius: 28px;
+      border: 1px solid rgba(246, 208, 120, 0.24);
+      background:
+        radial-gradient(circle at top, rgba(255, 231, 166, 0.14), transparent 35%),
+        linear-gradient(180deg, rgba(28, 12, 8, 0.98), rgba(9, 4, 3, 0.98));
+      box-shadow:
+        0 30px 60px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      text-align: center;
+      transform: translateY(14px) scale(0.96);
+      transition: transform 0.24s ease;
+    }
+
+    .result-modal.open .result-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .result-title {
+      margin: 0;
+      color: rgba(247, 240, 221, 0.78);
+      font-size: 0.88rem;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+    }
+
+    .result-value {
+      margin: 14px 0 12px;
+      font-size: clamp(4rem, 18vw, 6.4rem);
+      line-height: 1;
+      color: var(--gold);
+      text-shadow:
+        0 0 18px rgba(246, 208, 120, 0.22),
+        0 8px 22px rgba(0, 0, 0, 0.42);
+    }
+
+    .result-copy {
+      margin: 0;
+      color: rgba(247, 240, 221, 0.78);
+      line-height: 1.6;
+    }
+
+    .result-close {
+      margin-top: 18px;
+      width: 100%;
+    }
+
+    .foot-note {
+      display: none;
+    }
+
+    @media (max-width: 930px) {
+      .table {
+        grid-template-columns: 1fr;
+      }
+
+      .controls {
+        order: -1;
+      }
+    }
+
+    @media (max-width: 560px) {
+      body {
+        padding: 14px;
+      }
+
+      .hero,
+      .controls {
+        border-radius: 24px;
+      }
+
+      .hero {
+        padding: 22px 18px 28px;
+      }
+
+      .controls {
+        padding: 22px 18px;
+      }
+
+      .wheel-stage {
+        min-height: calc(var(--wheel-size) + 8px);
+      }
+
+      .pointer {
+        width: 34px;
+        height: 66px;
+      }
+
+      .pointer::before {
+        border-left-width: 17px;
+        border-right-width: 17px;
+        border-top-width: 48px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="table">
+    <section class="hero">
+      <p class="eyebrow">MAGOLAND CASINO</p>
+      <h1>&#47560;&#44256;&#47004;&#46300; &#47344;&#47131;</h1>
+      <p class="sub"></p>
+
+      <div class="wheel-stage">
+        <div class="pointer" aria-hidden="true"></div>
+        <div class="wheel-shell">
+          <div class="wheel" id="wheel" aria-label="roulette wheel"></div>
+          <div class="hub" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <div class="status-band" aria-hidden="true">
+        <span class="chip" id="segmentChip">&#52572;&#45824; &#49707;&#51088; 12</span>
+        <span class="chip" id="modeChip">&#45824;&#44592; &#51473;</span>
+        <span class="chip" id="remainChip">&#45224;&#51008; &#49707;&#51088; 12</span>
+      </div>
+    </section>
+
+    <aside class="controls">
+      <div>
+        <p class="eyebrow">CONTROL DECK</p>
+        <h2>&#52572;&#45824; &#49707;&#51088; &#49444;&#51221;</h2>
+      </div>
+
+      <p class="panel-copy"></p>
+
+      <div class="field">
+        <label for="maxNumber">&#52572;&#45824; &#49707;&#51088;</label>
+        <input id="maxNumber" type="number" min="1" step="1" value="12" inputmode="numeric">
+      </div>
+
+      <div class="actions">
+        <button class="spin-btn" id="spinButton" type="button">&#47344;&#47131; &#46028;&#47532;&#44592;</button>
+        <button class="reset-btn" id="resetButton" type="button">&#52488;&#44592;&#54868;</button>
+      </div>
+
+      <p class="hint" id="hint">&#52572;&#45824; &#49707;&#51088;&#47484; &#51221;&#54620; &#46344; &#47344;&#47131;&#51012; &#46028;&#47140;&#51452;&#49464;&#50836;.</p>
+      <p class="shortcut">&#50644;&#53552; &#46608;&#45716; &#49828;&#54168;&#51060;&#49828;&#48148;&#47196; &#46028;&#47532;&#44256;, &#44208;&#44284; &#52285;&#46020; &#44057;&#51008; &#53412;&#47196; &#45803;&#51012; &#49688; &#51080;&#49845;&#45768;&#45796;.</p>
+
+      <div class="foot-note"></div>
+    </aside>
+  </main>
+
+  <div class="result-modal" id="resultModal" aria-hidden="true">
+    <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+      <p class="result-title" id="resultTitle">RESULT</p>
+      <div class="result-value" id="modalResultValue">0</div>
+      <p class="result-copy" id="modalResultCopy">&#50644;&#53552; &#46608;&#45716; &#49828;&#54168;&#51060;&#49828;&#48148;&#47484; &#45572;&#47476; &#45803;&#50500;&#51452;&#49464;&#50836;.</p>
+      <button class="spin-btn result-close" id="closeModalButton" type="button">&#54869;&#51064;</button>
+    </div>
+  </div>
+
+  <script>
+    const wheel = document.getElementById("wheel");
+    const maxNumberInput = document.getElementById("maxNumber");
+    const spinButton = document.getElementById("spinButton");
+    const resetButton = document.getElementById("resetButton");
+    const hint = document.getElementById("hint");
+    const segmentChip = document.getElementById("segmentChip");
+    const modeChip = document.getElementById("modeChip");
+    const remainChip = document.getElementById("remainChip");
+    const resultModal = document.getElementById("resultModal");
+    const modalResultValue = document.getElementById("modalResultValue");
+    const modalResultCopy = document.getElementById("modalResultCopy");
+    const closeModalButton = document.getElementById("closeModalButton");
+
+    let currentRotation = 0;
+    let spinLock = false;
+    let pocketCount = 12;
+    let audioContext;
+    let tickTimer;
+    let finishTimer;
+    let usedNumbers = [];
+    let resultModalOpen = false;
+
+    function ensureAudio() {
+      if (!audioContext) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioContext = new AudioContextClass();
+        }
+      }
+
+      if (audioContext && audioContext.state === "suspended") {
+        audioContext.resume();
+      }
+    }
+
+    function playTone({ frequency, duration, type = "triangle", volume = 0.04 }) {
+      if (!audioContext) {
+        return;
+      }
+
+      const start = audioContext.currentTime;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, start);
+
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(volume, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start(start);
+      oscillator.stop(start + duration + 0.03);
+    }
+
+    function startTickSequence(durationMs) {
+      clearTimeout(tickTimer);
+      const startedAt = performance.now();
+
+      function scheduleTick() {
+        const elapsed = performance.now() - startedAt;
+        const progress = Math.min(elapsed / durationMs, 1);
+        const eased = progress * progress;
+        const freq = 980 - progress * 240;
+        const volume = 0.022 - progress * 0.007;
+        const duration = 0.045 + progress * 0.03;
+
+        playTone({ frequency: freq, duration, type: "triangle", volume });
+
+        if (progress >= 1) {
+          tickTimer = undefined;
+          return;
+        }
+
+        const nextDelay = 120 + eased * 760;
+        tickTimer = window.setTimeout(scheduleTick, nextDelay);
+      }
+
+      scheduleTick();
+    }
+
+    function playFinishSequence() {
+      clearTimeout(finishTimer);
+      finishTimer = setTimeout(() => {
+        playTone({ frequency: 392, duration: 0.16, type: "triangle", volume: 0.04 });
+        setTimeout(() => playTone({ frequency: 523.25, duration: 0.24, type: "sine", volume: 0.05 }), 110);
+      }, 80);
+    }
+
+    function openResultModal(result) {
+      resultModalOpen = true;
+      resultModal.classList.add("open");
+      resultModal.setAttribute("aria-hidden", "false");
+      modalResultValue.textContent = String(result);
+      modalResultCopy.textContent = remainingCount() === 0
+        ? "\uC774\uBC88 \uD310\uC758 \uC22B\uC790\uB97C \uBAA8\uB450 \uC0AC\uC6A9\uD588\uC2B5\uB2C8\uB2E4. \uC5D4\uD130, \uC2A4\uD398\uC774\uC2A4\uBC14 \uB610\uB294 \uD655\uC778 \uBC84\uD2BC\uC73C\uB85C \uB2EB\uC544\uC8FC\uC138\uC694."
+        : "\uC5D4\uD130, \uC2A4\uD398\uC774\uC2A4\uBC14 \uB610\uB294 \uD655\uC778 \uBC84\uD2BC\uC73C\uB85C \uB2EB\uC544\uC8FC\uC138\uC694.";
+      closeModalButton.focus();
+    }
+
+    function closeResultModal() {
+      if (!resultModalOpen) {
+        return;
+      }
+
+      resultModalOpen = false;
+      resultModal.classList.remove("open");
+      resultModal.setAttribute("aria-hidden", "true");
+      spinButton.focus();
+    }
+
+    function createWheelGradient(count) {
+      const safeCount = Math.max(1, count);
+      const angle = 360 / safeCount;
+      const stops = [];
+
+      for (let i = 0; i < safeCount; i += 1) {
+        const start = (i * angle).toFixed(3);
+        const end = ((i + 1) * angle).toFixed(3);
+        const color = i === 0 ? "#1d7f54" : i % 2 === 0 ? "#b02022" : "#111111";
+        const lineColor = "rgba(244, 217, 144, 0.85)";
+        stops.push(`${color} ${start}deg ${end}deg`);
+        stops.push(`${lineColor} ${end}deg ${Math.min(360, Number(end) + 0.7)}deg`);
+      }
+
+      return `conic-gradient(from -90deg, ${stops.join(", ")})`;
+    }
+
+    function remainingCount() {
+      return Math.max(0, pocketCount - usedNumbers.length);
+    }
+
+    function updateRemainingChip() {
+      remainChip.textContent = `\uB0A8\uC740 \uC22B\uC790 ${remainingCount()}`;
+    }
+
+    function updateWheel(count) {
+      pocketCount = Math.max(1, Math.floor(Number(count) || 1));
+      wheel.style.setProperty("--wheel-gradient", createWheelGradient(pocketCount));
+      segmentChip.textContent = `\uCD5C\uB300 \uC22B\uC790 ${pocketCount}`;
+      updateRemainingChip();
+      if (!spinLock && !resultModalOpen) {
+        hint.textContent = "\uCD5C\uB300 \uC22B\uC790\uB97C \uC815\uD55C \uB4A4 \uB8F0\uB81B\uC744 \uB3CC\uB824\uC8FC\uC138\uC694.";
+      }
+    }
+
+    function sanitizeInput() {
+      const parsed = Math.max(1, Math.floor(Number(maxNumberInput.value) || 1));
+      const countChanged = parsed !== pocketCount;
+      maxNumberInput.value = parsed;
+      if (countChanged) {
+        usedNumbers = [];
+        modeChip.textContent = "\uB300\uAE30 \uC911";
+        closeResultModal();
+      }
+      updateWheel(parsed);
+      return parsed;
+    }
+
+    function pickUniqueNumber(max) {
+      const available = [];
+      for (let number = 1; number <= max; number += 1) {
+        if (!usedNumbers.includes(number)) {
+          available.push(number);
+        }
+      }
+
+      if (available.length === 0) {
+        return null;
+      }
+
+      const picked = available[Math.floor(Math.random() * available.length)];
+      usedNumbers.push(picked);
+      updateRemainingChip();
+      return picked;
+    }
+
+    function spinWheel() {
+      if (spinLock) {
+        return;
+      }
+
+      const max = sanitizeInput();
+      const result = pickUniqueNumber(max);
+      if (result === null) {
+        modeChip.textContent = "\uBAA8\uB450 \uC0AC\uC6A9\uB428";
+        hint.textContent = "\uC774\uBBF8 \uBAA8\uB4E0 \uC22B\uC790\uAC00 \uB098\uC654\uC2B5\uB2C8\uB2E4. \uCD5C\uB300 \uC22B\uC790\uB97C \uBC14\uAFB8\uAC70\uB098 \uCD08\uAE30\uD654\uD574\uC8FC\uC138\uC694.";
+        return;
+      }
+      const anglePerPocket = 360 / max;
+      const centerOffset = anglePerPocket / 2;
+      const targetAngle = 360 - ((result - 1) * anglePerPocket + centerOffset);
+      const extraSpins = 6 + Math.floor(Math.random() * 3);
+      const wobble = (Math.random() - 0.5) * Math.min(anglePerPocket * 0.35, 6);
+      const finalRotation = extraSpins * 360 + targetAngle + wobble;
+
+      spinLock = true;
+      spinButton.disabled = true;
+      maxNumberInput.disabled = true;
+      modeChip.textContent = "\uD68C\uC804 \uC911";
+      hint.textContent = "\uB8F0\uB81B\uC774 \uB3CC\uC544\uAC00\uACE0 \uC788\uC2B5\uB2C8\uB2E4.";
+
+      ensureAudio();
+      startTickSequence(7200);
+
+      currentRotation += finalRotation;
+      wheel.style.transform = `rotate(${currentRotation}deg)`;
+
+      window.setTimeout(() => {
+        spinLock = false;
+        spinButton.disabled = false;
+        maxNumberInput.disabled = false;
+        modeChip.textContent = "\uACB0\uACFC \uD655\uC778";
+        hint.textContent = remainingCount() === 0
+          ? "\uC774\uBC88 \uBC94\uC704\uC758 \uC22B\uC790\uB97C \uBAA8\uB450 \uC0AC\uC6A9\uD588\uC2B5\uB2C8\uB2E4."
+          : "\uACB0\uACFC \uCC3D\uC5D0\uC11C \uC22B\uC790\uB97C \uD655\uC778\uD574\uC8FC\uC138\uC694.";
+        openResultModal(result);
+        playFinishSequence();
+      }, 7500);
+    }
+
+    function resetWheel() {
+      clearTimeout(tickTimer);
+      clearTimeout(finishTimer);
+      currentRotation = 0;
+      spinLock = false;
+      wheel.style.transition = "transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1)";
+      wheel.style.transform = "rotate(0deg)";
+      spinButton.disabled = false;
+      maxNumberInput.disabled = false;
+      modeChip.textContent = "\uB300\uAE30 \uC911";
+      usedNumbers = [];
+      closeResultModal();
+      sanitizeInput();
+      hint.textContent = "\uCD5C\uB300 \uC22B\uC790\uB97C \uC815\uD55C \uB4A4 \uB8F0\uB81B\uC744 \uB3CC\uB824\uC8FC\uC138\uC694.";
+
+      window.setTimeout(() => {
+        wheel.style.transition = "transform 7.5s cubic-bezier(0.08, 0.92, 0.18, 1)";
+      }, 850);
+    }
+
+    function handlePrimaryAction() {
+      if (resultModalOpen) {
+        closeResultModal();
+        return;
+      }
+
+      spinWheel();
+    }
+
+    maxNumberInput.addEventListener("input", sanitizeInput);
+    spinButton.addEventListener("click", spinWheel);
+    resetButton.addEventListener("click", resetWheel);
+    closeModalButton.addEventListener("click", closeResultModal);
+    resultModal.addEventListener("click", (event) => {
+      if (event.target === resultModal) {
+        closeResultModal();
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") {
+        return;
+      }
+
+      const activeTag = document.activeElement ? document.activeElement.tagName : "";
+      if (!resultModalOpen && activeTag === "INPUT") {
+        return;
+      }
+
+      event.preventDefault();
+      handlePrimaryAction();
+    });
+
+    updateWheel(pocketCount);
+  </script>
+</body>
+</html>
